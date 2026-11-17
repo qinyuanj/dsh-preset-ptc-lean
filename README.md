@@ -1,25 +1,22 @@
 # dsh-preset-ptc-lean
 
-为 DeepSeek Harness 添加 **PTC 精简模式**（`ptc-lean`）。按 `dsh-preset-lean` 的精简规则，以 DSH 0.2.2-rc.3 的官方 PTC 预设为基础移除：
+为 DeepSeek Harness 添加 **PTC 精简模式**（预设 ID `ptc-lean`，排序 7，位于 OPS PTC 之后）。1.1.0 以 `dsh-ops@0.5.5` 的 OPS PTC 预设固定快照为基线，只移除以下五个顶层插件行：
 
-- `/goal` 及 goal 工具；
-- 计划模式与 `exit_plan_mode`；
-- `ask_user_question`；
-- 定时提醒工具。
+- `command-goal`：`/goal` 命令；
+- `tool-goal`：goal 工具；
+- `planning`：计划模式及 `exit_plan_mode`；
+- `tool-ask-user`：`ask_user_question`；
+- `tool-schedule`：定时提醒工具。
 
-保留 PTC 的 `run_code` 编程式工具调用、文件操作、Shell、技能、子代理、待办、Web、Office 和文件交付功能。沿用官方 PTC 设置：workflow、插件管理和插件市场工具默认停用，子代理控制的 interrupt 为 false。
+保留行的顺序、配置、禁用状态及隔离元数据均与 OPS PTC 基线一致，包括 compaction 和 delegation 默认设置。保留 `run_code` 编程式工具调用、文件操作、Shell、技能、子代理、待办、Web 和文件交付功能；workflow、插件管理和插件市场工具仍按基线默认停用。Office 不在此 OPS PTC 基线内，本包不额外添加。
 
-Windows 使用 PowerShell，Linux / WSL 使用 Bash。包没有运行时依赖、原生模块或安装脚本；适用于 DSH 0.2.2-rc.3 及以上，已对照 0.2.2-rc.3 校验。
+另加两个仅作用于此预设的插件：宿主提问工具限制，以及 OPS PTC 首轮教学和程序形状纠偏。包无构建步骤或安装脚本；需要 DSH `>=0.2.2-rc.3 <0.2.3-0`、Node `^22.19 || >=24`，以及已安装并启用的 `dsh-ops ^0.5.5`；运行环境范围与 OPS 0.5.5 对齐。
 
-## 安装和使用
+## 安装和 OPS 接入
 
-在 DSH 的 Plugins 页面安装本地目录或打包的 `.tgz`，然后新建会话，选择 **PTC 精简模式**。安装不会切换已有会话，也不覆盖官方 PTC 或现有 Lean。
+在 DSH 的 Plugins 页面按 npm 包名 `dsh-preset-ptc-lean` 安装，或安装本地目录、打包的 `.tgz`。**安装并启用 OPS、配置精确预设 ID 映射仍是必要步骤**：peer dependency 声明不替代 DSH 插件启用和 OPS profile 配置。本包不会自动改写 profile。
 
-npm 包名为 `dsh-preset-ptc-lean`，可在 Plugins 页面按包名安装。
-
-## dsh-ops 接入
-
-`dsh-ops` 按精确预设 ID 发布工具，不会自动接管新预设。使用 `dsh-ops@0.5.5` 或兼容版本时，在现有 `dsh-ops` 行的 `config.presets` 中合并以下配置：
+`dsh-ops` 不会自动接管新预设。请在现有 `dsh-ops` 行的 `config.presets` 中合并以下配置，保留该行其他配置和已有 `presets` 项：
 
 ```yaml
 presets:
@@ -34,23 +31,38 @@ presets:
     replaceOfficial: true
 ```
 
-保留该行其他配置及已有 `presets` 项。保存后新建会话，选择 **PTC 精简模式**。PTC 模式通过 `run_code` 调用工具，OPS 的渐进式 SDK 加载入口为 `ops_load_sdk`。
+保存后新建会话，选择 **PTC 精简模式**。安装不会切换已有会话，也不会覆盖 OPS PTC 或其他预设。工具经 OPS 公共 integration 发布，仍服从 OPS 总开关、运行时就绪状态和宿主权限；安装并启用 `dsh-win-pwsh7` 联动时，OPS 会保留宿主 PowerShell。本包不内联另一份 OPS integration。
 
-这些配置仍受 OPS 总开关、运行时就绪状态和宿主权限约束。安装并启用 `dsh-win-pwsh7` 联动时，OPS 会保留宿主 PowerShell。此预设包不自动安装 OPS，也不改写 profile；OPS 接入配置由使用者的 profile 保存。
+Windows 使用 PowerShell，Linux / WSL 使用 Bash。PTC 通过 `run_code` 调用工具，渐进式 SDK 加载入口为 `ops_load_sdk`；加载的新 API 在后续程序生效。
+
+## 首轮教学和程序纠偏
+
+教学文案及检测器固定于 OPS 0.5.5 快照，随本包发布，不读取 installed OPS 的私有 `lib`。投递使用 OPS 公开的 `prompt-injection` 和 `adapter/dsh` 入口。复制来源及 MIT 许可保留在 [vendor/dsh-ops/NOTICE.md](vendor/dsh-ops/NOTICE.md) 和 [LICENSE](vendor/dsh-ops/LICENSE) 中。升级 OPS 本身不会自动替换本包的文案或检测规则。
+
+每次 live attachment 在首个被接受的非空用户消息批次附加完整教学；只有教学成功进入会话历史才算已教。取消或未入库的批次不会消耗教学机会。此状态不跨 attachment 或进程持久化，重新挂载可能再次教学。
+
+纠偏仅观察当前作用域 agent 的根 `run_code` 程序，不观察嵌套工具调用。三个类别独立锁定，优先级为 `bypass`、`plan`、`shape`：连续同类违规不重复提醒；某类合规后重新解锁，同轮再违规仍可提醒；新轮次重置。每个程序最多附加一个提醒，因此不是严格的“每类每轮最多一次”。检测器按静态文本启发式判断，不是权限检查。
+
+提醒只追加到已接受工具结果的 contexts，不拦截执行、不改写程序或工具结果。插件卸载、agent 结束或作用域退出会清理监听和状态；已经交给宿主接纳的消息快照及已入库历史不能通过卸载撤销。
 
 ## 宿主提问工具
 
-预设内的 `hide-host-ask-tool.js` 使用当前 DSH 的 `tools.restrict` API，屏蔽预设激活时已由宿主注册的 `ask_user_question`。限制随预设作用域生效和清理，同时作用于工具目录、PTC 绑定和执行查找。没有宿主提问工具时直接跳过。它不使用旧版 `system-prompt/assemble` 过滤方式。
+[hide-host-ask-tool.js](hide-host-ask-tool.js) 使用 DSH 的 `tools.restrict` API，屏蔽预设激活时已由宿主注册的 `ask_user_question`。限制随预设作用域生效和清理，同时作用于工具目录、PTC 绑定和执行查找；没有宿主提问工具时跳过。
 
-其他宿主插件仍可贡献工具；本包精简的是官方预设中的上述工具，不是对任意第三方工具的全局白名单。
+其他宿主插件仍可贡献工具；本包精简的是上述基线插件，不是任意第三方工具的全局白名单。
 
 ## 校验
 
 ```sh
 npm install
+node check.mjs
+node check.mjs --ops /path/to/dsh-ops/presets/ops-ptc.patch.yml
 npm test
-npm run check:ptc -- --ptc /path/to/ptc.patch.yml
-npm pack
+npm pack --dry-run
 ```
 
-`check:ptc` 检查平台开关、PTC 执行器和精简项；传入官方配置后，逐项比较保留行的顺序、配置、禁用状态和隔离元数据，允许的差异仅为所列精简项和新增的作用域工具限制插件。
+[check.mjs](check.mjs) 默认以仓库中 OPS 0.5.5 fixture 逐项核对全部保留行，允许的插件差异仅为五个顶层删除和两个作用域插件追加，同时校验预设 ID、显示名和排序。`--ops` 可额外与安装版 OPS PTC 对照；不再使用旧官方 PTC 的 `--ptc` 基线。
+
+## 1.0.0 → 1.1.0
+
+1.1.0 将基线从旧官方 PTC 修正为 OPS 0.5.5 的 OPS PTC，恢复其 delegation 默认值，移除旧版额外加入的 Office 行；新增完整首轮教学及程序纠偏，声明 OPS peer dependency，并默认强制 fixture parity。预设 ID 和显示名保持不变，排序改为 7。升级不会替你修改现有 OPS profile 映射；已有映射继续通过公共 integration 工作。

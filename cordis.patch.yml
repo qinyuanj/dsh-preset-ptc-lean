@@ -1,5 +1,5 @@
-# Based on the shipped PTC preset in DSH 0.2.2-rc.3.
-# Apply the same omissions as dsh-preset-lean; retain PTC execution settings.
+# Based on the dsh-ops 0.5.5 ops-ptc snapshot in test/fixtures.
+# Retain every baseline row except the five documented top-level omissions.
 - insert:
     - id: preset-ptc-lean
       name: '@deepseek-ai/dsh-agent-preset'
@@ -7,7 +7,7 @@
         id: ptc-lean
         name: PTC 精简模式
         description: PTC 编程式工具调用，不含 goal、ask_user_question、plan 及定时提醒工具。
-        order: 6
+        order: 7
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -64,8 +64,6 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-                config:
-                  interrupt: false
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -99,8 +97,6 @@
             name: '@deepseek-ai/dsh-tool-executor-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
@@ -110,3 +106,5 @@
           # Restrict any host-mounted ask tool in this preset's scope only.
           - id: ptc-lean-hide-host-ask-tool
             name: 'dsh-preset-ptc-lean/hide-host-ask-tool.js'
+          - id: ptc-lean-batching-guidance
+            name: 'dsh-preset-ptc-lean/ops-batching.js'

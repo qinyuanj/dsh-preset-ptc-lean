@@ -1,0 +1,1 @@
+The OPS PTC baseline fixture is copied verbatim from dsh-ops@0.5.5/presets/ops-ptc.patch.yml. See vendor/dsh-ops/LICENSE and NOTICE.md for attribution. The parity check compares all retained rows against this baseline; upgrading OPS requires replacing and reviewing this fixture explicitly.

@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-ptc-lean",
-  "version": "1.0.0",
-  "description": "A lean PTC agent preset for DeepSeek Harness, without goal, planning, user-question, or scheduled-reminder tools.",
+  "version": "1.1.0",
+  "description": "A lean OPS PTC preset for DeepSeek Harness, retaining batch-call teaching and program-shape guidance without goal, planning, user-question, or scheduled-reminder tools.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -14,18 +14,20 @@
   "exports": {
     ".": "./hide-host-ask-tool.js",
     "./hide-host-ask-tool.js": "./hide-host-ask-tool.js",
+    "./ops-batching.js": "./ops-batching.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["cordis.patch.yml", "hide-host-ask-tool.js", "README.md", "locale/*.json", "icon.svg"],
+  "files": ["cordis.patch.yml", "hide-host-ask-tool.js", "ops-batching.js", "vendor/dsh-ops", "prompts/batching-guidance.md", "README.md", "locale/*.json", "icon.svg"],
   "scripts": {
     "test": "node --test && node check.mjs",
     "check:ptc": "node check.mjs"
   },
-  "engines": { "node": ">=20", "dsh": ">=0.2.2-rc.3" },
+  "engines": { "node": "^22.19 || >=24", "dsh": ">=0.2.2-rc.3 <0.2.3-0" },
   "keywords": ["deepseek-harness", "dsh", "dsh-bundle", "agent-preset", "ptc", "windows", "wsl", "linux"],
+  "peerDependencies": { "dsh-ops": "^0.5.5" },
   "devDependencies": { "yaml": "2.9.1" },
   "publishConfig": { "access": "public" },
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }

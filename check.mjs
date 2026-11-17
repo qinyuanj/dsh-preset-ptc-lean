@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node check.mjs [--ptc /path/to/ptc.patch.yml]
+// Usage: node check.mjs [--ops /path/to/dsh-ops/presets/ops-ptc.patch.yml]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,11 +8,13 @@ import YAML from 'yaml';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-// Treat loader expressions as strings; do not evaluate them during validation.
+// Preserve loader expressions as strings without executing them.
 const parsePatch = (file) => YAML.parse(fs.readFileSync(file, 'utf8').replace(/!!js\s+/g, ''));
-const document = parsePatch(path.join(root, 'cordis.patch.yml'));
 const omissions = new Set(['command-goal', 'tool-goal', 'planning', 'tool-ask-user', 'tool-schedule']);
-const filterId = 'ptc-lean-hide-host-ask-tool';
+const additions = [
+  { id: 'ptc-lean-hide-host-ask-tool', name: 'dsh-preset-ptc-lean/hide-host-ask-tool.js' },
+  { id: 'ptc-lean-batching-guidance', name: 'dsh-preset-ptc-lean/ops-batching.js' },
+];
 function presetOf(doc) {
   const row = doc?.[0]?.insert?.find((entry) => entry.name === '@deepseek-ai/dsh-agent-preset');
   assert.ok(Array.isArray(row?.config?.plugins), 'missing preset declaration');
@@ -24,41 +26,30 @@ function flatten(rows, prefix = '') {
     ...(row.group === true ? flatten(row.config, `${prefix}${row.id}/`) : []),
   ]);
 }
-const declaration = presetOf(document);
+const declaration = presetOf(parsePatch(path.join(root, 'cordis.patch.yml')));
 assert.equal(manifest.name, 'dsh-preset-ptc-lean');
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(declaration.id, 'preset-ptc-lean');
 assert.equal(declaration.config.id, 'ptc-lean');
 assert.equal(declaration.config.name, 'PTC 精简模式');
+assert.equal(declaration.config.order, 7);
 const plugins = declaration.config.plugins;
 const rows = flatten(plugins);
 assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'duplicate row ids');
-for (const id of omissions) assert.ok(!rows.some((row) => row.id === id), `${id} must be omitted`);
-for (const id of ['tool-executor-ptc', 'tool-office', 'tool-subagent', 'tool-subagent-fork', 'tool-todo', 'tool-web']) {
-  assert.ok(rows.some((row) => row.id.split('/').at(-1) === id), `${id} must be retained`);
+function checkParity(source, label) {
+  const baseline = presetOf(parsePatch(source));
+  assert.equal(baseline.config.id, 'ops-ptc', `${label}: requires the OPS PTC preset`);
+  for (const id of omissions) {
+    assert.ok(baseline.config.plugins.some((row) => row.id === id), `${label}: missing omission ${id}`);
+  }
+  const retained = baseline.config.plugins.filter((row) => !omissions.has(row.id));
+  assert.deepEqual(plugins, [...retained, ...additions],
+    `${label}: retain OPS PTC rows exactly, omit only the five documented rows, then append the two scoped plugins`);
+  console.log(`OK ${label}: ${flatten(retained).length} retained rows, five top-level omissions, two scoped additions`);
 }
-for (const id of ['delegation/workflow-ptc', 'delegation/tool-workflow', 'tool-plugin-manager', 'tool-plugin-market']) {
-  assert.equal(rows.find((row) => row.id === id)?.disabled, true, `${id} follows PTC defaults`);
-}
-assert.equal(rows.find((row) => row.id === 'tool-bash')?.disabled, "process.platform === 'win32'");
-assert.equal(rows.find((row) => row.id === 'tool-pwsh')?.disabled, "process.platform !== 'win32'");
-assert.equal(plugins.filter((row) => row.id === filterId).length, 1);
-assert.equal(plugins.find((row) => row.id === filterId)?.name, `${manifest.name}/hide-host-ask-tool.js`);
-for (const platform of ['win32', 'linux']) {
-  const enabled = ['tool-bash', 'tool-pwsh'].filter((id) => {
-    const expression = plugins.find((row) => row.id === id).disabled;
-    return !Function('process', `return (${expression})`)({ platform });
-  });
-  assert.deepEqual(enabled, [platform === 'win32' ? 'tool-pwsh' : 'tool-bash']);
-}
-const ptcIndex = process.argv.indexOf('--ptc');
-if (ptcIndex !== -1) {
-  const source = process.argv[ptcIndex + 1];
-  assert.ok(source, '--ptc requires a path');
-  const official = presetOf(parsePatch(source)).config.plugins;
-  const expected = official.filter((row) => !omissions.has(row.id));
-  assert.deepEqual(plugins.filter((row) => row.id !== filterId), expected,
-    'PTC Lean must equal shipped PTC minus the documented omissions, plus the scoped host-tool filter');
-  console.log(`OK PTC parity: ${flatten(expected).length} retained rows, ${flatten(official).length - flatten(expected).length} omitted rows`);
-}
-console.log(`OK ${manifest.name}@${manifest.version}: manifest, omissions, PTC executor, platform switches, scoped filter`);
+checkParity(path.join(root, 'test/fixtures/ops-ptc-0.5.5.patch.yml'), 'OPS 0.5.5 fixture parity');
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 2 && args[0] === '--ops'),
+  'Usage: node check.mjs [--ops /path/to/dsh-ops/presets/ops-ptc.patch.yml]');
+if (args.length) checkParity(path.resolve(args[1]), 'installed OPS parity');
+console.log(`OK ${manifest.name}@${manifest.version}: identity, order, complete row parity and scoped plugins`);
