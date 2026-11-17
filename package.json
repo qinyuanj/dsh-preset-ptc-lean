@@ -1,0 +1,32 @@
+{
+  "name": "dsh-preset-ptc-lean",
+  "version": "1.0.0",
+  "description": "A lean PTC agent preset for DeepSeek Harness, without goal, planning, user-question, or scheduled-reminder tools.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qinyuanj/dsh-preset-ptc-lean.git"
+  },
+  "homepage": "https://github.com/qinyuanj/dsh-preset-ptc-lean#readme",
+  "bugs": { "url": "https://github.com/qinyuanj/dsh-preset-ptc-lean/issues" },
+  "type": "module",
+  "main": "./hide-host-ask-tool.js",
+  "exports": {
+    ".": "./hide-host-ask-tool.js",
+    "./hide-host-ask-tool.js": "./hide-host-ask-tool.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["cordis.patch.yml", "hide-host-ask-tool.js", "README.md", "locale/*.json", "icon.svg"],
+  "scripts": {
+    "test": "node --test && node check.mjs",
+    "check:ptc": "node check.mjs"
+  },
+  "engines": { "node": ">=20", "dsh": ">=0.2.2-rc.3" },
+  "keywords": ["deepseek-harness", "dsh", "dsh-bundle", "agent-preset", "ptc", "windows", "wsl", "linux"],
+  "devDependencies": { "yaml": "2.9.1" },
+  "publishConfig": { "access": "public" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

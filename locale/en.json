@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PTC lean preset",
+    "description": "Adds a lean PTC preset without goal, planning, user-question, or scheduled-reminder tools. After installation, create a session and select PTC 精简模式."
+  }
+}
