@@ -16,7 +16,7 @@ const additions = [
   { id: 'ptc-lean-batching-guidance', name: 'dsh-preset-ptc-lean/ops-batching.js' },
 ];
 const overrides = new Map([
-  ['persona', { prefix: '', complete: true, includeRuntimeContext: false }],
+  ['persona', { prefix: '' }],
 ]);
 function presetOf(doc) {
   const row = doc?.[0]?.insert?.find((entry) => entry.name === '@deepseek-ai/dsh-agent-preset');

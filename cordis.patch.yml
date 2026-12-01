@@ -13,8 +13,6 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: ''
-              complete: true
-              includeRuntimeContext: false
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

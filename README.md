@@ -1,6 +1,6 @@
 # dsh-preset-ptc-lean
 
-为 DeepSeek Harness 添加 **PTC 精简模式**（预设 ID `ptc-lean`，排序 7，位于 OPS PTC 之后）。本预设以 `dsh-ops@0.5.5` 的 OPS PTC 预设固定快照为基线，移除以下六个顶层插件行，并覆盖 `persona` 配置以清空系统提示词：
+为 DeepSeek Harness 添加 **PTC 精简模式**（预设 ID `ptc-lean`，排序 7，位于 OPS PTC 之后）。本预设以 `dsh-ops@0.5.5` 的 OPS PTC 预设固定快照为基线，移除以下六个顶层插件行，并覆盖 `persona` 配置以移除首句提示词：
 
 - `command-goal`：`/goal` 命令；
 - `tool-goal`：goal 工具；
@@ -54,7 +54,7 @@ Windows 使用 PowerShell，Linux / WSL 使用 Bash。PTC 通过 `run_code` 调�
 
 ## 系统提示词
 
-`persona` 行的 `prefix` 为空，`complete` 为 `true`，`includeRuntimeContext` 为 `false`。此预设的系统提示词为空。DSH 全局 persona、首方提示段和可选运行时上下文都不进入会话。工具声明、AGENTS.md 与 CLAUDE.md 上下文、首轮教学和程序纠偏不受影响。
+`persona` 行的 `prefix` 为空。首句 `You are a coding agent powered by the {{model}} model.` 被移除。DSH 的其余提示段、运行时上下文、工具声明、AGENTS.md 与 CLAUDE.md 上下文、首轮教学和程序纠偏保持原样。
 
 [check.mjs](check.mjs) 将这一处 persona 配置作为有意偏差校验，其余 OPS PTC 行保持基线原样。
 
@@ -76,4 +76,4 @@ npm pack --dry-run
 
 ## 1.1.1 → 1.2.0
 
-1.1.1 移除了 `tool-web`，并同步更新说明与 locale。1.2.0 保留这个变更，同时把 `persona` 配置改为空 `prefix`、`complete: true`、`includeRuntimeContext: false`，因此系统提示词为空。预设 ID、显示名和排序不变。升级不会替你修改现有 OPS profile 映射。
+1.1.1 移除了 `tool-web`，并同步更新说明与 locale。1.2.0 保留这个变更，同时把 `persona` 的 `prefix` 设为空，只移除首句 `You are a coding agent powered by the {{model}} model.`。预设 ID、显示名和排序不变。升级不会替你修改现有 OPS profile 映射。

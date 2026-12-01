@@ -34,7 +34,7 @@ npm view dsh-preset-ptc-lean@1.2.0 version dist.integrity dist.tarball --registr
 
 1.1.0 将基线从 1.0.0 的旧官方 PTC 改为 OPS 0.5.5，恢复 OPS compaction/delegation defaults，不再额外加入 Office，新增固定快照的教学和纠偏适配。预设 ID `ptc-lean`、显示名 `PTC 精简模式` 保持不变，排序为 7；说明中不能继续声称固定 `interrupt: false` 或保留 Office。
 
-1.1.1 移除 `tool-web` 并同步说明与 locale。1.2.0 保留该变更，并将 `persona` 配置改为空 `prefix`、`complete: true`、`includeRuntimeContext: false`，使系统提示词为空。
+1.1.1 移除 `tool-web` 并同步说明与 locale。1.2.0 保留该变更，并将 `persona` 的 `prefix` 设为空，只移除首句 `You are a coding agent powered by the {{model}} model.`。
 
 ## OPS 与凭据
 
