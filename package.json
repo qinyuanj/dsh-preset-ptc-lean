@@ -14,13 +14,14 @@
   "exports": {
     ".": "./hide-host-ask-tool.js",
     "./hide-host-ask-tool.js": "./hide-host-ask-tool.js",
+    "./hide-harness-identity.js": "./hide-harness-identity.js",
     "./ops-batching.js": "./ops-batching.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["cordis.patch.yml", "hide-host-ask-tool.js", "ops-batching.js", "vendor/dsh-ops", "prompts/batching-guidance.md", "README.md", "locale/*.json", "icon.svg"],
+  "files": ["cordis.patch.yml", "hide-host-ask-tool.js", "hide-harness-identity.js", "ops-batching.js", "vendor/dsh-ops", "prompts/batching-guidance.md", "README.md", "locale/*.json", "icon.svg"],
   "scripts": {
     "test": "node --test && node check.mjs",
     "check:ptc": "node check.mjs"

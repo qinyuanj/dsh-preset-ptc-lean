@@ -1,6 +1,6 @@
 # dsh-preset-ptc-lean
 
-为 DeepSeek Harness 添加 **PTC 精简模式**（预设 ID `ptc-lean`，排序 7，位于 OPS PTC 之后）。本预设以 `dsh-ops@0.5.5` 的 OPS PTC 预设固定快照为基线，移除以下六个顶层插件行，并覆盖 `persona` 配置以移除首句提示词：
+为 DeepSeek Harness 添加 **PTC 精简模式**（预设 ID `ptc-lean`，排序 7，位于 OPS PTC 之后）。本预设以 `dsh-ops@0.5.5` 的 OPS PTC 预设固定快照为基线，移除以下六个顶层插件行，并新增作用域插件移除首句系统提示词：
 
 - `command-goal`：`/goal` 命令；
 - `tool-goal`：goal 工具；
@@ -9,9 +9,9 @@
 - `tool-schedule`：定时提醒工具；
 - `tool-web`：`web_search` 与 `web_fetch`。
 
-除 `persona` 配置覆盖外，保留行的顺序、配置、禁用状态及隔离元数据均与 OPS PTC 基线一致，包括 compaction 和 delegation 默认设置。保留 `run_code` 编程式工具调用、文件操作、Shell、技能、子代理、待办和文件交付功能；workflow、插件管理和插件市场工具仍按基线默认停用。Office 不在此 OPS PTC 基线内，本包不额外添加。
+除新增作用域插件外，保留行的顺序、配置、禁用状态及隔离元数据均与 OPS PTC 基线一致，包括 compaction 和 delegation 默认设置。保留 `run_code` 编程式工具调用、文件操作、Shell、技能、子代理、待办和文件交付功能；workflow、插件管理和插件市场工具仍按基线默认停用。Office 不在此 OPS PTC 基线内，本包不额外添加。
 
-另加两个仅作用于此预设的插件：宿主提问工具限制，以及 OPS PTC 首轮教学和程序形状纠偏。包无构建步骤或安装脚本；需要 DSH `>=0.2.2-rc.3 <0.2.3-0`、Node `^22.19 || >=24`，以及已安装并启用的 `dsh-ops ^0.5.5`；运行环境范围与 OPS 0.5.5 对齐。
+另加三个仅作用于此预设的插件：宿主提问工具限制、首句系统提示词遮蔽，以及 OPS PTC 首轮教学和程序形状纠偏。包无构建步骤或安装脚本；需要 DSH `>=0.2.2-rc.3 <0.2.3-0`、Node `^22.19 || >=24`，以及已安装并启用的 `dsh-ops ^0.5.5`；运行环境范围与 OPS 0.5.5 对齐。
 
 ## 安装和 OPS 接入
 
@@ -54,9 +54,9 @@ Windows 使用 PowerShell，Linux / WSL 使用 Bash。PTC 通过 `run_code` 调�
 
 ## 系统提示词
 
-`persona` 行的 `prefix` 为空。首句 `You are a coding agent powered by the {{model}} model.` 被移除。DSH 的其余提示段、运行时上下文、工具声明、AGENTS.md 与 CLAUDE.md 上下文、首轮教学和程序纠偏保持原样。
+`dsh-system-prompt` 在 order `-1000` 注册固定开场白 `You are an AI agent, powered by DeepSeek Harness.`。[hide-harness-identity.js](hide-harness-identity.js) 在预设作用域内注册同名的空 section，遮蔽这一句。`persona` prefix、首方指导、运行时上下文、工具声明、AGENTS.md 与 CLAUDE.md 上下文、首轮教学和程序纠偏保持原样。
 
-[check.mjs](check.mjs) 将这一处 persona 配置作为有意偏差校验，其余 OPS PTC 行保持基线原样。
+[check.mjs](check.mjs) 将三个作用域插件作为基线之外的新增项校验，OPS PTC 保留行逐项相等。
 
 ## 校验
 
@@ -68,7 +68,7 @@ npm test
 npm pack --dry-run
 ```
 
-[check.mjs](check.mjs) 默认以仓库中 OPS 0.5.5 fixture 逐项核对全部保留行，允许的插件差异仅为六个顶层删除、一处 `persona` 配置覆盖和两个作用域插件追加，同时校验预设 ID、显示名和排序。`--ops` 可额外与安装版 OPS PTC 对照；不再使用旧官方 PTC 的 `--ptc` 基线。
+[check.mjs](check.mjs) 默认以仓库中 OPS 0.5.5 fixture 逐项核对全部保留行，允许的插件差异仅为六个顶层删除和三个作用域插件追加，同时校验预设 ID、显示名和排序。`--ops` 可额外与安装版 OPS PTC 对照；不再使用旧官方 PTC 的 `--ptc` 基线。
 
 ## 1.0.0 → 1.1.0
 
@@ -76,4 +76,4 @@ npm pack --dry-run
 
 ## 1.1.1 → 1.2.0
 
-1.1.1 移除了 `tool-web`，并同步更新说明与 locale。1.2.0 保留这个变更，同时把 `persona` 的 `prefix` 设为空，只移除首句 `You are a coding agent powered by the {{model}} model.`。预设 ID、显示名和排序不变。升级不会替你修改现有 OPS profile 映射。
+1.1.1 移除了 `tool-web`，并同步更新说明与 locale。1.2.0 保留这个变更，并新增 [hide-harness-identity.js](hide-harness-identity.js)，在预设作用域内遮蔽固定开场白 `You are an AI agent, powered by DeepSeek Harness.`。预设 ID、显示名和排序不变。升级不会替你修改现有 OPS profile 映射。

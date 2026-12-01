@@ -12,7 +12,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: ''
+              prefix: You are a coding agent powered by the {{model}} model.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -103,3 +103,6 @@
             name: 'dsh-preset-ptc-lean/hide-host-ask-tool.js'
           - id: ptc-lean-batching-guidance
             name: 'dsh-preset-ptc-lean/ops-batching.js'
+          # Remove only the global harness identity opener in this preset's scope.
+          - id: ptc-lean-hide-harness-identity
+            name: 'dsh-preset-ptc-lean/hide-harness-identity.js'

@@ -15,8 +15,8 @@
    npm pack --dry-run
    ```
 
-   默认校验必须通过 OPS 0.5.5 fixture parity：六个顶层删除、一处 `persona` 配置覆盖、两个作用域插件追加，其他行逐项相等。`--ops` 是额外安装版对照，不使用旧官方 PTC `--ptc` 基线。核对 vendored 检测器、shell classifier、教学文案的来源和 SHA，以及 MIT 版权和许可；更换快照时同步更新来源、校验和、测试及版本说明。
-3. 执行 `npm pack`，核对归档包含预设配置、两个运行时插件、vendored guidance 模块及其许可和来源说明、教学 Markdown、图标、两份 locale、README 和 manifest。不要打包 profile、凭据、日志、开发依赖或本机迁移辅助代码。
+   默认校验必须通过 OPS 0.5.5 fixture parity：六个顶层删除、三个作用域插件追加，其他行逐项相等。`--ops` 是额外安装版对照，不使用旧官方 PTC `--ptc` 基线。核对 vendored 检测器、shell classifier、教学文案的来源和 SHA，以及 MIT 版权和许可；更换快照时同步更新来源、校验和、测试及版本说明。
+3. 执行 `npm pack`，核对归档包含预设配置、三个运行时插件、vendored guidance 模块及其许可和来源说明、教学 Markdown、图标、两份 locale、README 和 manifest。不要打包 profile、凭据、日志、开发依赖或本机迁移辅助代码。
 4. 用实际归档在独立目录执行 `npm install --ignore-scripts`，确认 peer dependency 和公开入口可解析。检查代码不引用 OPS 私有 `lib` 路径。模块导入不代替 DSH 会话验收。
 5. 在对应 DSH 版本中启用 OPS，配置精确 `presets.ptc-lean` 映射后新建会话。验收教学成功入库一次、取消不消耗教学机会、三个类别的连续违规锁定与合规解锁、新轮次重置、根调用限定、append-only contexts，以及卸载/切换后的作用域清理。核对 OPS 总开关与 `dsh-win-pwsh7` 联动仍生效。
 6. 核对 `gh api user`、Git remote 和 `npm whoami`，提交并推送已核验源码。
@@ -34,7 +34,7 @@ npm view dsh-preset-ptc-lean@1.2.0 version dist.integrity dist.tarball --registr
 
 1.1.0 将基线从 1.0.0 的旧官方 PTC 改为 OPS 0.5.5，恢复 OPS compaction/delegation defaults，不再额外加入 Office，新增固定快照的教学和纠偏适配。预设 ID `ptc-lean`、显示名 `PTC 精简模式` 保持不变，排序为 7；说明中不能继续声称固定 `interrupt: false` 或保留 Office。
 
-1.1.1 移除 `tool-web` 并同步说明与 locale。1.2.0 保留该变更，并将 `persona` 的 `prefix` 设为空，只移除首句 `You are a coding agent powered by the {{model}} model.`。
+1.1.1 移除 `tool-web` 并同步说明与 locale。1.2.0 保留该变更，并新增 `hide-harness-identity.js`，在预设作用域内遮蔽固定开场白 `You are an AI agent, powered by DeepSeek Harness.`。
 
 ## OPS 与凭据
 
