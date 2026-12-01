@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-ptc-lean",
-  "version": "1.1.0",
-  "description": "A lean OPS PTC preset for DeepSeek Harness, retaining batch-call teaching and program-shape guidance without goal, planning, user-question, or scheduled-reminder tools.",
+  "version": "1.2.0",
+  "description": "A lean OPS PTC preset for DeepSeek Harness, retaining batch-call teaching and program-shape guidance without goal, planning, user-question, scheduled-reminder, or Web tools.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",

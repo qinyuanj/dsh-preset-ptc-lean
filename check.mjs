@@ -10,11 +10,14 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 // Preserve loader expressions as strings without executing them.
 const parsePatch = (file) => YAML.parse(fs.readFileSync(file, 'utf8').replace(/!!js\s+/g, ''));
-const omissions = new Set(['command-goal', 'tool-goal', 'planning', 'tool-ask-user', 'tool-schedule']);
+const omissions = new Set(['command-goal', 'tool-goal', 'planning', 'tool-ask-user', 'tool-schedule', 'tool-web']);
 const additions = [
   { id: 'ptc-lean-hide-host-ask-tool', name: 'dsh-preset-ptc-lean/hide-host-ask-tool.js' },
   { id: 'ptc-lean-batching-guidance', name: 'dsh-preset-ptc-lean/ops-batching.js' },
 ];
+const overrides = new Map([
+  ['persona', { prefix: '', complete: true, includeRuntimeContext: false }],
+]);
 function presetOf(doc) {
   const row = doc?.[0]?.insert?.find((entry) => entry.name === '@deepseek-ai/dsh-agent-preset');
   assert.ok(Array.isArray(row?.config?.plugins), 'missing preset declaration');
@@ -42,10 +45,17 @@ function checkParity(source, label) {
   for (const id of omissions) {
     assert.ok(baseline.config.plugins.some((row) => row.id === id), `${label}: missing omission ${id}`);
   }
+  for (const id of overrides.keys()) {
+    assert.ok(baseline.config.plugins.some((row) => row.id === id), `${label}: missing override target ${id}`);
+  }
   const retained = baseline.config.plugins.filter((row) => !omissions.has(row.id));
-  assert.deepEqual(plugins, [...retained, ...additions],
-    `${label}: retain OPS PTC rows exactly, omit only the five documented rows, then append the two scoped plugins`);
-  console.log(`OK ${label}: ${flatten(retained).length} retained rows, five top-level omissions, two scoped additions`);
+  const expected = [...retained, ...additions].map((row) => {
+    const config = overrides.get(row.id);
+    return config ? { ...row, config: { ...row.config, ...config } } : row;
+  });
+  assert.deepEqual(plugins, expected,
+    `${label}: retain OPS PTC rows exactly, omit six, apply the persona prompt override, then append the two scoped plugins`);
+  console.log(`OK ${label}: ${flatten(retained).length} retained rows, six top-level omissions, one persona override, two scoped additions`);
 }
 checkParity(path.join(root, 'test/fixtures/ops-ptc-0.5.5.patch.yml'), 'OPS 0.5.5 fixture parity');
 const args = process.argv.slice(2);

@@ -1,18 +1,20 @@
 # Based on the dsh-ops 0.5.5 ops-ptc snapshot in test/fixtures.
-# Retain every baseline row except the five documented top-level omissions.
+# Retain every baseline row except the six documented top-level omissions.
 - insert:
     - id: preset-ptc-lean
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: ptc-lean
         name: PTC 精简模式
-        description: PTC 编程式工具调用，不含 goal、ask_user_question、plan 及定时提醒工具。
+        description: PTC 编程式工具调用，不含 goal、ask_user_question、plan、定时提醒及 Web 工具。
         order: 7
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a coding agent powered by the {{model}} model.
+              prefix: ''
+              complete: true
+              includeRuntimeContext: false
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -88,11 +90,6 @@
             name: '@deepseek-ai/dsh-tool-todo'
             config:
               allowParallelInProgress: true
-          - id: tool-web
-            name: '@deepseek-ai/dsh-tool-web'
-            config:
-              fetch: true
-              searchTimeoutMs: 60000
           - id: tool-executor-ptc
             name: '@deepseek-ai/dsh-tool-executor-ptc'
           - id: present

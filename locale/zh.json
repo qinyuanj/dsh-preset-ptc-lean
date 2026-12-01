@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "PTC 精简模式",
-    "description": "沿用 OPS PTC 基线并保留首轮教学和程序纠偏，移除 goal、计划模式、提问和定时提醒工具。需启用 OPS 并配置 ptc-lean 映射，随后新建会话选择 PTC 精简模式。"
+    "description": "沿用 OPS PTC 基线并保留首轮教学和程序纠偏，移除 goal、计划模式、提问、定时提醒和 Web 工具。需启用 OPS 并配置 ptc-lean 映射，随后新建会话选择 PTC 精简模式。"
   }
 }
