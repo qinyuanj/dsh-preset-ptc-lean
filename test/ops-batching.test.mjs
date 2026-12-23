@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { mountGuidance } from '../ops-batching.js';
 
@@ -30,7 +34,10 @@ function events() {
   };
 }
 
-function fixture({ loadUserMessage = async () => (data) => ({ role: 'user', ...data }), mount = true } = {}) {
+const RESIDENT_TOOLS = [
+  'ops_glob', 'ops_grep', 'ops_inspect_local_file', 'ops_edit_file', 'ops_bash', 'ops_discover_tool', 'ops_tool_info',
+];
+function fixture({ loadUserMessage = async () => (data) => ({ role: 'user', ...data }), mount = true, loader = false, disabledTools = [], executionInstructions = '' } = {}) {
   const owner = {};
   const host = events();
   const agents = [];
@@ -41,12 +48,20 @@ function fixture({ loadUserMessage = async () => (data) => ({ role: 'user', ...d
     ...host,
     agents: { list: () => agents },
     agentPresets: { composedPreset: (agentCtx) => agentCtx.preset },
-    tools: { get: (name, agent) => name === 'ops_inspect_local_file' && agent.files ? {} : undefined },
+    tools: {
+      get(name, target) {
+        if (!target || target.disabledTools?.has(name)) return undefined;
+        if (name === 'ops_load_sdk') return loader ? {} : undefined;
+        if (name === 'ops_inspect_local_file') return target.files ? {} : undefined;
+        return RESIDENT_TOOLS.includes(name) ? {} : undefined;
+      },
+    },
+    get(key) { return key === 'ptcRuntime' ? { executionInstructions } : undefined; },
     logger: { warn: (message) => warnings.push(message) },
     effect(factory) { cleanups.push(factory()); },
   };
   const add = ({ scope = owner, preset = 'ptc-lean', files = true } = {}) => {
-    const agent = { ctx: Object.assign(events(), { preset }), scope, files, session: {} };
+    const agent = { ctx: Object.assign(events(), { preset }), scope, files, session: {}, disabledTools: new Set(disabledTools) };
     agents.push(agent);
     return agent;
   };
@@ -177,6 +192,7 @@ test('accepted root run_code appends context while preserving code, output, valu
   assert.equal(args.code, PLAN);
   assert.deepEqual(result, { isError: false, value: 'output', content: [{ type: 'text', text: 'rendered' }] });
   assert.equal(outcome.additionalContexts[1].source.contributor, CONTRIBUTOR);
+  assert.equal(outcome.additionalContexts[1].source.kind, 'dsh-ops:batching-notice');
   assert.match(text(outcome), /not a user instruction or authorization/);
 });
 
@@ -370,3 +386,94 @@ for (const failure of ['load', 'create message']) {
     assert.ok(f.providers.get(f.agent).provide(), 'failed correction cannot acknowledge teaching');
   });
 }
+
+test('teaching replaces the loader lesson when ops_load_sdk is absent and ops_discover_tool is resident', () => {
+  const f = fixture({ loader: false });
+  const teaching = f.providers.get(f.agent).provide();
+  assert.match(teaching, /# Batch tool calls/);
+  assert.match(teaching, /ops_discover_tool/);
+  assert.ok(!teaching.includes('ops_load_sdk'), 'unreachable ops_load_sdk must not be taught');
+});
+
+test('teaching in a loader scope with resident ops_inspect_local_file keeps the upstream lesson', () => {
+  const f = fixture({ loader: true, disabledTools: ['ops_glob', 'ops_grep', 'ops_edit_file', 'ops_bash', 'ops_discover_tool', 'ops_tool_info'] });
+  const teaching = f.providers.get(f.agent).provide();
+  assert.equal(teaching, fs.readFileSync(new URL('../prompts/batching-guidance.md', import.meta.url), 'utf8').trim());
+  assert.match(teaching, /# Batch tool calls/);
+  assert.match(teaching, /ops_load_sdk/);
+});
+
+test('bypass notice names only file APIs reachable in scope', async () => {
+  const f = fixture({ loader: false, disabledTools: ['ops_edit_file'] });
+  const first = await f.post(BYPASS);
+  isNotice(first, 'bypass');
+  assert.match(text(first), /ops_glob/);
+  assert.match(text(first), /ops_inspect_local_file/);
+  assert.doesNotMatch(text(first), /ops_edit_file/);
+  f.agent.disabledTools.delete('ops_edit_file');
+  await f.turn(1);
+  const second = await f.post(BYPASS);
+  isNotice(second, 'bypass');
+  assert.match(text(second), /ops_edit_file/);
+});
+
+test('reads registrations.getAll on DSH 0.3 PTC roots where tools.get returns only run_code', async () => {
+  const owner = {};
+  const host = events();
+  const providers = new Map();
+  const agent = { ctx: Object.assign(events(), { preset: 'ptc-lean' }), scope: owner, session: {} };
+  const admitted = new Set(['ops_inspect_local_file', 'ops_glob', 'ops_discover_tool']);
+  const ctx = {
+    ...host,
+    agents: { list: () => [agent] },
+    agentPresets: { composedPreset: (agentCtx) => agentCtx.preset },
+    tools: {
+      get: (name) => name === 'run_code' ? { name } : undefined,
+      registrations: { getAll: (target) => target === agent ? [...admitted].map((name) => ({ name })) : [] },
+    },
+    get(key) {
+      if (key === 'ptcRuntime') return { executionInstructions: 'Use inspect(...values) to display output.' };
+      if (key === 'sandboxPolicy') return { resolve: () => ({ mode: 'danger-full-access' }) };
+      return undefined;
+    },
+    logger: { warn: () => {} },
+    effect() {},
+  };
+  mountGuidance(ctx, {
+    scopeOf: () => owner,
+    scopeChainOf: (target) => [target.scope],
+    registerStepTailProvider(_ctx, target, provider) {
+      providers.set(target, provider);
+      return () => providers.delete(target);
+    },
+    loadUserMessage: async () => (data) => ({ role: 'user', ...data }),
+  });
+  const teaching = providers.get(agent).provide();
+  assert.match(teaching, /# Batch tool calls/);
+  assert.match(teaching, /current mode: danger-full-access/);
+  assert.match(teaching, /ops_discover_tool/);
+  assert.ok(!teaching.includes('ops_load_sdk'));
+  const decision = await agent.ctx.waterfall('tools/post-execute', [
+    { agent, name: 'run_code', arguments: { code: BYPASS }, signal: new AbortController().signal },
+    { isError: false, content: [] },
+  ], { kind: 'accept', value: 'ok' });
+  isNotice(decision, 'bypass');
+  assert.match(text(decision), /ops_glob/);
+  assert.doesNotMatch(text(decision), /ops_edit_file/);
+  admitted.delete('ops_inspect_local_file');
+  assert.equal(providers.get(agent).provide(), undefined);
+});
+
+test('apply stays inactive without throwing or warning when optional dsh-ops is not installed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ptc-lean-no-ops-'));
+  try {
+    fs.copyFileSync(new URL('../ops-batching.js', import.meta.url), path.join(dir, 'ops-batching.js'));
+    fs.cpSync(new URL('../vendor/dsh-ops', import.meta.url), path.join(dir, 'vendor/dsh-ops'), { recursive: true });
+    const { apply } = await import(pathToFileURL(path.join(dir, 'ops-batching.js')).href);
+    const warnings = [];
+    await apply({ logger: { warn: (message) => warnings.push(message) } });
+    assert.deepEqual(warnings, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-ptc-lean",
-  "version": "1.2.0",
-  "description": "A lean OPS PTC preset for DeepSeek Harness, retaining batch-call teaching and program-shape guidance without goal, planning, user-question, scheduled-reminder, or Web tools.",
+  "version": "1.3.0",
+  "description": "A lean PTC preset for DeepSeek Harness without goal, planning, user-question, scheduled-reminder, or Web tools; runs on official DSH PTC by default and enables OPS batch-call teaching and program-shape guidance when dsh-ops is installed and active.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -26,9 +26,10 @@
     "test": "node --test && node check.mjs",
     "check:ptc": "node check.mjs"
   },
-  "engines": { "node": "^22.19 || >=24", "dsh": ">=0.2.2-rc.3 <0.2.3-0" },
+  "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0" },
   "keywords": ["deepseek-harness", "dsh", "dsh-bundle", "agent-preset", "ptc", "windows", "wsl", "linux"],
-  "peerDependencies": { "dsh-ops": "^0.5.5" },
+  "peerDependencies": { "dsh-ops": "^0.5.11" },
+  "peerDependenciesMeta": { "dsh-ops": { "optional": true } },
   "devDependencies": { "yaml": "2.9.1" },
   "publishConfig": { "access": "public" },
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }

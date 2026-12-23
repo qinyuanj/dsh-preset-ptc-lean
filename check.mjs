@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node check.mjs [--ops /path/to/dsh-ops/presets/ops-ptc.patch.yml]
+// Usage: node check.mjs [--ops /path/to/ops-ptc.patch.yml | --ptc /path/to/ptc.patch.yml]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,18 +39,18 @@ const rows = flatten(plugins);
 assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'duplicate row ids');
 function checkParity(source, label) {
   const baseline = presetOf(parsePatch(source));
-  assert.equal(baseline.config.id, 'ops-ptc', `${label}: requires the OPS PTC preset`);
+  assert.ok(baseline.config.id === 'ops-ptc' || baseline.config.id === 'ptc', `${label}: requires the OPS PTC or official PTC preset`);
   for (const id of omissions) {
     assert.ok(baseline.config.plugins.some((row) => row.id === id), `${label}: missing omission ${id}`);
   }
   const retained = baseline.config.plugins.filter((row) => !omissions.has(row.id));
   assert.deepEqual(plugins, [...retained, ...additions],
-    `${label}: retain OPS PTC rows exactly, omit six, then append the three scoped plugins`);
+    `${label}: retain baseline PTC rows exactly, omit six, then append the three scoped plugins`);
   console.log(`OK ${label}: ${flatten(retained).length} retained rows, six top-level omissions, three scoped additions`);
 }
-checkParity(path.join(root, 'test/fixtures/ops-ptc-0.5.5.patch.yml'), 'OPS 0.5.5 fixture parity');
+checkParity(path.join(root, 'test/fixtures/ops-ptc-0.5.11.patch.yml'), 'OPS 0.5.11 fixture parity');
 const args = process.argv.slice(2);
-assert.ok(args.length === 0 || (args.length === 2 && args[0] === '--ops'),
-  'Usage: node check.mjs [--ops /path/to/dsh-ops/presets/ops-ptc.patch.yml]');
-if (args.length) checkParity(path.resolve(args[1]), 'installed OPS parity');
+assert.ok(args.length === 0 || (args.length === 2 && (args[0] === '--ops' || args[0] === '--ptc')),
+  'Usage: node check.mjs [--ops /path/to/ops-ptc.patch.yml | --ptc /path/to/ptc.patch.yml]');
+if (args.length) checkParity(path.resolve(args[1]), args[0] === '--ptc' ? 'official PTC parity' : 'installed OPS parity');
 console.log(`OK ${manifest.name}@${manifest.version}: identity, order, complete row parity and scoped plugins`);

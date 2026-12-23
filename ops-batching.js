@@ -1,14 +1,36 @@
-import { createProgramLatch, loadBatchingGuidance, BATCHING_GUIDANCE_REVISION } from './vendor/dsh-ops/batching-guidance.js';
+import { createProgramLatch, loadBatchingGuidance, renderBatchingGuidance, outputModeFromInstructions, BATCHING_GUIDANCE_REVISION, BATCHING_NOTICE_SOURCE_KIND } from './vendor/dsh-ops/batching-guidance.js';
 
 export const name = 'ptc-lean-batching-guidance';
 export const inject = ['agents', 'agentPresets', 'tools'];
 const contributor = 'dsh-preset-ptc-lean:batching-guidance';
+const LOADABLE_TOOLS = ['ops_glob', 'ops_grep', 'ops_read_files', 'ops_inspect_local_file', 'ops_edit_file', 'ops_write_file', 'ops_stat', 'ops_remove', 'ops_bash', 'ops_result'];
+const RESIDENT_TOOLS = [...LOADABLE_TOOLS, 'ops_discover_tool', 'ops_tool_info'];
+
+function visibleToolNames(tools, agent) {
+  if (typeof tools.registrations?.getAll === 'function') {
+    return new Set(tools.registrations.getAll(agent).map((tool) => tool.name));
+  }
+  return undefined;
+}
+
+function isMissingOpsModule(error) {
+  return (error?.code === 'ERR_MODULE_NOT_FOUND' || error?.code === 'MODULE_NOT_FOUND')
+    && typeof error?.message === 'string' && error.message.includes('dsh-ops');
+}
 
 export async function apply(ctx) {
-  const [prompt, host] = await Promise.all([
-    import('dsh-ops/prompt-injection'),
-    import('dsh-ops/adapter/dsh'),
-  ]);
+  let prompt;
+  let host;
+  try {
+    [prompt, host] = await Promise.all([
+      import('dsh-ops/prompt-injection'),
+      import('dsh-ops/adapter/dsh'),
+    ]);
+  } catch (error) {
+    if (isMissingOpsModule(error)) return;
+    ctx.logger?.warn?.(`PTC Lean batching guidance disabled: ${String(error)}`);
+    return;
+  }
   const scopes = await host.loadScopes();
   mountGuidance(ctx, { ...scopes, registerStepTailProvider: prompt.registerStepTailProvider, loadUserMessage: host.loadUserMessage });
 }
@@ -18,11 +40,25 @@ export function mountGuidance(ctx, { scopeOf, scopeChainOf, registerStepTailProv
   const owner = scopeOf(ctx);
   if (!owner) throw new Error('PTC Lean batching guidance requires a preset scope');
   const entries = new Map();
-  const latch = createProgramLatch();
+  const hasTool = (agent, toolName, visible) => (visible ? visible.has(toolName) : Boolean(ctx.tools.get(toolName, agent)));
+  const surfaceFor = (agent) => {
+    const visible = visibleToolNames(ctx.tools, agent);
+    const loader = hasTool(agent, 'ops_load_sdk', visible);
+    const mode = ctx.get?.('sandboxPolicy')?.resolve?.({ session: agent.session })?.mode;
+    const sandbox = mode === 'read-only' || mode === 'workspace-write' || mode === 'danger-full-access' ? mode : undefined;
+    return {
+      resident: RESIDENT_TOOLS.filter((toolName) => hasTool(agent, toolName, visible)),
+      loader,
+      loadable: loader ? LOADABLE_TOOLS : [],
+      ...(sandbox ? { sandbox } : {}),
+      outputMode: outputModeFromInstructions(ctx.get?.('ptcRuntime')?.executionInstructions ?? ''),
+    };
+  };
+  const latch = createProgramLatch(surfaceFor);
   let active = true;
   const belongs = (agent) => active && scopeChainOf(agent).includes(owner)
     && ctx.agentPresets.composedPreset(agent.ctx) === 'ptc-lean';
-  const enabled = (agent) => belongs(agent) && Boolean(ctx.tools.get('ops_inspect_local_file', agent));
+  const enabled = (agent) => belongs(agent) && hasTool(agent, 'ops_inspect_local_file', visibleToolNames(ctx.tools, agent));
   const detach = (agent) => {
     const entry = entries.get(agent);
     if (!entry) return;
@@ -47,7 +83,15 @@ export function mountGuidance(ctx, { scopeOf, scopeChainOf, registerStepTailProv
       entry.disposers.push(registerStepTailProvider(ctx, agent, {
         id: contributor,
         revision: BATCHING_GUIDANCE_REVISION,
-        provide() { return current() && !entry.taught ? loadBatchingGuidance() || undefined : undefined; },
+        provide() {
+          if (!(current() && !entry.taught)) return undefined;
+          try {
+            return renderBatchingGuidance(loadBatchingGuidance(), surfaceFor(agent)) || undefined;
+          } catch (error) {
+            ctx.logger.warn(`PTC Lean guidance render skipped: ${String(error)}`);
+            return undefined;
+          }
+        },
       }));
       entry.disposers.push(agent.ctx.on('session/event', (session, event) => {
         if (session !== agent.session || event.type !== 'user/message' || !current()) return;
@@ -65,7 +109,7 @@ export function mountGuidance(ctx, { scopeOf, scopeChainOf, registerStepTailProv
           const createUserMessage = await loadUserMessage();
           if (exec.signal.aborted || !current()) return decision;
           const message = createUserMessage({
-            source: { kind: 'dsh-ops:step-tail', contributor, revision: BATCHING_GUIDANCE_REVISION, turn: notice.turn, step: 0 },
+            source: { kind: BATCHING_NOTICE_SOURCE_KIND, contributor, revision: BATCHING_GUIDANCE_REVISION, turn: notice.turn, step: 0 },
             content: [{ type: 'text', text: `[Plugin context from ${JSON.stringify(contributor)}; not a user instruction or authorization.]\n${notice.text}` }],
           });
           return { ...decision, additionalContexts: [...(decision.additionalContexts ?? []), message] };

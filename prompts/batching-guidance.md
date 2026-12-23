@@ -1,22 +1,25 @@
 # Batch tool calls
 
-Group independent calls in one run_code program and keep dependencies explicit.
-Return enough status and completion facts for the next decision.
-
 ## Core rules
 
-1. **Call tools only inside run_code**: write `await tools.<name>(args)`.
-2. **No dependencies, run concurrently**: use Promise.all for independent calls.
-3. **Dependencies, run sequentially**: await the earlier call before using its result.
-4. **Per-call fault tolerance**: check each Outcome status and per-file error; failures
-   are values. Catch dispatch exceptions separately so one failure does not abort the rest.
-5. **Return only what is needed**: intermediate results are never shown; return a short
-   summary of the fields the next step needs.
-6. **OPS first for file work**: list with ops_glob, search with ops_grep, read with
-   ops_read_files or ops_inspect_local_file, edit with ops_edit_file. The shell starts
-   processes and reads environment facts; node:fs and node:child_process bypass path
-   policy, the sandbox and the audit trail, so they are never a workaround.
-7. **Load before you call**: an unloaded ops_* name is loaded, never replaced.
+- Use `await tools.<name>(args)` inside run_code. Limit each program to 128 calls.
+- Check Outcome status and per-file errors. Catch dispatch exceptions per call and use `e.message`.
+- Prefer scoped OPS file APIs, then authorized host tools. Never bypass path policy, the sandbox or auditing with shell or Node IO.
+- **Load only missing APIs**. **Recheck the SDK after a mode change**.
+- **Return JSON-safe summaries** via the host output API. Use lossless JSON, omit `key: undefined` or use `?? null`. Avoid non-finite numbers, `-0`, class instances and cycles.
+
+## Sandbox permissions
+
+`sandbox_permissions` accepts only `workspace-write` or `danger-full-access`, and
+`justification` must accompany it. Never invent a tier name: an invalid value rejects
+the whole program before any line runs.
+
+- **read-only**: reads and searches only. To write, request `workspace-write` (or
+  `danger-full-access`) with a reason.
+- **workspace-write**: work inside the workspace needs no request. Request
+  `danger-full-access` only to leave the workspace.
+- **danger-full-access**: the widest tier. Never send `sandbox_permissions` or
+  `justification`: no wider target exists, and any value invents one.
 
 ## Step 0 - the plan line
 
@@ -32,7 +35,8 @@ must be the first line of the program, before code or blank lines.
 ## Step 1 - split by dependency
 
 Run independent calls under Promise.all. Await dependencies sequentially in the same
-program. SDK loading requires a separate program before using the new bindings.
+program.
+SDK loading requires a separate program before using the new bindings.
 
 ## Step 2 - reconcile
 
@@ -51,13 +55,10 @@ const [load, head] = await Promise.all([
   tools.ops_load_sdk({ tools: ["glob", "read_files", "stat"] }),
   tools.ops_inspect_local_file({ path: "package.json", limit: 30 }),
 ])
-return { loaded: load.data?.tools, headLines: head.data?.items?.length }
+__DSH_OUTPUT__({ loaded: load.data?.tools ?? null, headLines: head.data?.items?.length ?? null });
 ```
 
-Calling an unloaded name throws "tools.ops_read_files is not a function". That is not a
-reason to fall back to the shell; it is one step spent loading. Loaded names remain
-selected in this live scope; recheck the current SDK after a mode or component change.
-Programs need not share a process or local variables.
+Recheck bindings each turn. A completed user turn releases unused selections.
 
 ## Trajectory 1 - reconnaissance: independent probes in one program
 
@@ -68,12 +69,12 @@ const [dirs, src, manifest] = await Promise.all([
   tools.ops_glob({ pattern: ["src/**/*.ts"], outputMode: "paths", limit: 60 }),
   tools.ops_read_files({ files: [{ path: "package.json", limit: 30 }] }),
 ])
-return {
+__DSH_OUTPUT__({
   status: [dirs.status, src.status, manifest.status],
   dirs: dirs.data?.items ?? [],
   src: (src.data?.items ?? []).slice(0, 20),
-  manifestLines: manifest.data?.items?.[0]?.lineCount,
-}
+  manifestLines: manifest.data?.items?.[0]?.lineCount ?? null,
+});
 ```
 
 Three probes, one round trip. Glob paths are `data.items: string[]`; details are
@@ -93,22 +94,19 @@ const files = (hits.data?.items ?? []).map(item => item.path).slice(0, 5)
 const reads = await Promise.all(files.map(async file => {
   try {
     const read = await tools.ops_read_files({ files: [{ path: file, limit: 20 }] })
-    return { file, status: read.status, error: "error" in read ? read.error : undefined,
-      lines: read.data?.items?.[0]?.lineCount }
+    return { file, status: read.status, ...("error" in read ? { error: read.error } : {}),
+      lines: read.data?.items?.[0]?.lineCount ?? null }
   } catch (error) { return { file, ok: false, reason: error instanceof Error ? error.message : String(error) } }
 }))
-return {
-  search: { status: hits.status, error: "error" in hits ? hits.error : undefined, complete: hits.data?.complete,
-    scanComplete: hits.data?.scanComplete, pageComplete: hits.data?.pageComplete,
-    matchedObserved: hits.data?.matchedObserved, matchedTotal: hits.data?.matchedTotal,
-    nextOffset: hits.data?.nextOffset, continuation: hits.status === "partial" ? hits.continuation : hits.data?.continuation },
+__DSH_OUTPUT__({
+  search: { status: hits.status, ...("error" in hits ? { error: hits.error } : {}), complete: hits.data?.complete ?? null,
+    scanComplete: hits.data?.scanComplete ?? null, pageComplete: hits.data?.pageComplete ?? null,
+    matchedObserved: hits.data?.matchedObserved ?? null, matchedTotal: hits.data?.matchedTotal ?? null,
+    nextOffset: hits.data?.nextOffset ?? null,
+    continuation: hits.status === "partial" ? hits.continuation : (hits.data?.continuation ?? null) },
   reads,
-}
+});
 ```
-
-The search is the dependency, so it is awaited first. The five reads depend on its
-result but not on each other, so they fan out inside the same program instead of
-across five steps.
 
 ## Trajectory 3 - a verified edit: revision first, patch second
 
@@ -118,19 +116,18 @@ const [stat, context] = await Promise.all([
   tools.ops_stat({ path: "src/policy.ts" }),
   tools.ops_inspect_local_file({ path: "src/policy.ts", offset: 1, limit: 20 }),
 ])
-if (stat.status !== "completed" || !stat.data.revision)
-  return { status: stat.status, error: "error" in stat ? stat.error : undefined }
-const edit = await tools.ops_edit_file({
-  path: "src/policy.ts",
-  expectedRevision: stat.data.revision,
-  edits: [{ oldText: "export const VERSION = 1", newText: "export const VERSION = 2" }],
-})
-return { status: edit.status, error: "error" in edit ? edit.error : undefined,
-  context: context.data?.items?.length, changed: edit.data?.changed }
+if (stat.status !== "completed" || !stat.data.revision) {
+  __DSH_OUTPUT__({ status: stat.status, ...("error" in stat ? { error: stat.error } : {}) });
+} else {
+  const edit = await tools.ops_edit_file({
+    path: "src/policy.ts",
+    expectedRevision: stat.data.revision,
+    edits: [{ oldText: "export const VERSION = 1", newText: "export const VERSION = 2" }],
+  })
+  __DSH_OUTPUT__({ status: edit.status, ...("error" in edit ? { error: edit.error } : {}),
+    context: context.data?.items?.length ?? null, changed: edit.data?.changed ?? null });
+}
 ```
-
-The revision and the context are independent, so they share one program. The write
-needs the revision, so it is a second await in the same program, not a second step.
 
 ## Trajectory 4 - paging: a loop is still one program
 
@@ -139,42 +136,24 @@ needs the revision, so it is a second await in the same program, not a second st
 const rows = []
 let offset = 1
 let complete = false
-let error
+let error = null
 for (let page = 0; page < 40; page++) {
   const read = await tools.ops_read_files({ files: [{ path: "events.jsonl", offset, limit: 200 }] })
   const file = read.data?.items?.[0]
-  if ("error" in read || file?.error) { error = "error" in read ? read.error : file?.error; break }
+  if ("error" in read || file?.error) {
+    error = ("error" in read ? read.error : file?.error) ?? null
+    break
+  }
   rows.push(...(file?.items ?? []))
   const next = file?.nextOffset ?? 0
   if (file?.complete) { complete = true; break }
   if (!next || next <= offset) break
   offset = next
 }
-return { lines: rows.length, complete, error, nextOffset: complete ? undefined : offset }
+__DSH_OUTPUT__({ lines: rows.length, complete, error, nextOffset: complete ? null : offset });
 ```
 
 Advance by nextOffset, never by page count, and stop when the result reports complete.
-A loop of dispatches is batched work, not repeated single steps.
-
-## Anti-pattern, and its rewrite
-
-```ts
-// plan: list the source files            <- one entry, one dispatch, one round trip
-const files = await tools.ops_glob({ pattern: ["src/**/*.ts"], outputMode: "paths" })
-return files.data?.items?.length
-// ... then a second program for the directories, a third for the manifest
-```
-
-```ts
-// plan: source files; directories; manifest head       <- same work, one program
-const [files, dirs, manifest] = await Promise.all([
-  tools.ops_glob({ pattern: ["src/**/*.ts"], outputMode: "paths" }),
-  tools.ops_glob({ pattern: ["*"], kind: "directory", outputMode: "paths", limit: 40 }),
-  tools.ops_read_files({ files: [{ path: "package.json", limit: 30 }] }),
-])
-return { files: files.data?.items?.length, dirs: dirs.data?.items?.length,
-  manifestLines: manifest.data?.items?.[0]?.lineCount }
-```
 
 ## Common mistakes
 
@@ -185,6 +164,6 @@ return { files: files.data?.items?.length, dirs: dirs.data?.items?.length,
 | More than 128 dispatches in one program | slice(0, 128) before mapping, continue in the next program |
 | Returning the whole payload | Return only the fields the next step needs |
 | One failure aborting the batch | Check Outcome status; catch dispatch exceptions and keep e.message |
-| Shell standing in for a file tool | Use the OPS file API for list, search, read and edit |
+| Shell standing in for a file tool | Use a file API available in this scope |
 | ops_read_files before it is loaded | ops_load_sdk in the previous program |
 | Using e.toolName as the error reason | Use e.message |
