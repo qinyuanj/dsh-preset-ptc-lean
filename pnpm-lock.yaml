@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       dsh-ops:
-        specifier: ^0.5.5
-        version: 0.5.5
+        specifier: ^0.5.11
+        version: 0.5.11
     devDependencies:
       yaml:
         specifier: 2.9.1
@@ -18,20 +18,25 @@ importers:
 
 packages:
 
-  dsh-ops@0.5.5:
-    resolution: {integrity: sha512-IAjBkrKM5lha7IoAQFqOnIL9H16MRqcc84XV70C72Bt96Nvn+llsbXSaQHmPtHedsfJdi4yCWhocPp0gc9yPpQ==}
-    engines: {dsh: '>=0.2.2-rc.1 <0.2.3-0', node: ^22.19 || >=24}
+  dsh-ops@0.5.11:
+    resolution: {integrity: sha512-v7h0gI8CUwAkQc0N9Ql9sjqvNMMbF1dss81UAfr0E1/TXWm1fJaws79rt9LG5KFMLdKy5bciSJ5d5vS0zgEI5w==}
+    engines: {dsh: '>=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0', node: ^24.22.3 || >=26.13.1}
     cpu: [x64, arm64]
     os: [win32, linux, darwin]
     hasBin: true
     peerDependencies:
-      '@deepseek-ai/cordis': ~4.1.0
-      '@deepseek-ai/dsh': '>=0.2.2-rc.1 <0.2.3-0'
+      '@deepseek-ai/cordis': ~4.1.0 || 4.2.0-alpha.1 || 4.2.0-alpha.2 || 4.2.0-alpha.3 || 4.2.0-alpha.4 || ~4.2.0
+      '@deepseek-ai/dsh': '>=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0'
     peerDependenciesMeta:
       '@deepseek-ai/cordis':
         optional: true
       '@deepseek-ai/dsh':
         optional: true
+
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
+    engines: {node: '>=10'}
+    hasBin: true
 
   yaml@2.9.1:
     resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
@@ -40,6 +45,10 @@ packages:
 
 snapshots:
 
-  dsh-ops@0.5.5: {}
+  dsh-ops@0.5.11:
+    dependencies:
+      semver: 7.8.6
+
+  semver@7.8.6: {}
 
   yaml@2.9.1: {}

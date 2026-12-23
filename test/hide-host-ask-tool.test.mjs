@@ -34,3 +34,19 @@ test('activates without a host ask tool instead of restricting an unknown name',
     effect: () => assert.fail('no restriction effect is needed'),
   });
 });
+
+test('reads registered() on DSH 0.3 hosts where root get() only resolves run_code', () => {
+  const denied = new Set();
+  apply({
+    tools: {
+      get: () => undefined,
+      registered: (name) => name === 'ask_user_question' ? { name } : undefined,
+      restrict: ({ deny }) => {
+        for (const name of deny) denied.add(name);
+        return () => { for (const name of deny) denied.delete(name); };
+      },
+    },
+    effect: (factory) => factory(),
+  });
+  assert.deepEqual([...denied], ['ask_user_question']);
+});

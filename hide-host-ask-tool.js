@@ -5,6 +5,9 @@ export const inject = ['tools'];
 
 export function apply(ctx) {
   // Web need not provide a global ask tool; restrict rejects unknown names.
-  if (!ctx.tools.get('ask_user_question')) return;
+  const hasAsk = typeof ctx.tools.registered === 'function'
+    ? ctx.tools.registered('ask_user_question')
+    : ctx.tools.get('ask_user_question');
+  if (!hasAsk) return;
   ctx.effect(() => ctx.tools.restrict({ deny: ['ask_user_question'] }));
 }
