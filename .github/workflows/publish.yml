@@ -1,0 +1,82 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: npm-production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Install npm with OIDC trusted publishing support
+        run: npm install --global npm@12.2.3 --no-fund --no-audit
+
+      - name: Install development dependencies
+        run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+
+      - name: Verify tests, baseline parity, and isolated tarball
+        id: verify
+        run: npm run release:verify -- "$RUNNER_TEMP/release-artifact"
+
+      - name: Publish verified tarball with OIDC
+        run: npm run release:publish -- "${{ steps.verify.outputs.tgz }}"
+
+  release:
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out verified commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Resolve package version
+        id: meta
+        run: echo "version=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")" >> "$GITHUB_OUTPUT"
+
+      - name: Create or verify release tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
+            EXISTING="$(git rev-parse "$TAG^{commit}")"
+            if [ "$EXISTING" != "$SHA" ]; then
+              echo "::error::Tag $TAG points to $EXISTING, not $SHA"
+              exit 1
+            fi
+          else
+            git tag "$TAG" "$SHA"
+            git push origin "$TAG"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$SHA" --title "$TAG" --generate-notes
+          fi
