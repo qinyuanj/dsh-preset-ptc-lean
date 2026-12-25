@@ -83,3 +83,26 @@ test('publishVerified refuses a tarball or registry version with different bytes
   fs.writeFileSync(tgz, 'tampered');
   await assert.rejects(publishVerified(tgz, {}), /does not match verified release-artifact/);
 });
+
+test('publishVerified waits across delayed registry visibility and forwards publish notices', async (t) => {
+  const { tgz } = fixture(t);
+  let polls = 0;
+  let sleeps = 0;
+  const stderr = [];
+  const result = await publishVerified(tgz, {
+    viewFn: () => {
+      polls += 1;
+      if (polls <= 3) return { ok: false, notFound: true };
+      return { ok: true, data: { version: '1.3.0', 'dist.integrity': INTEGRITY } };
+    },
+    npmFn: () => ({ status: 0, stdout: '+ dsh-preset-ptc-lean@1.3.0\n', stderr: 'npm notice provenance\n' }),
+    sleepFn: async () => { sleeps += 1; },
+    maxAttempts: 5,
+    pollIntervalMs: 1,
+    log: () => {},
+    logError: (text) => stderr.push(text),
+  });
+  assert.equal(sleeps, 2);
+  assert.deepEqual(stderr, ['npm notice provenance\n']);
+  assert.equal(result.remote.version, '1.3.0');
+});
