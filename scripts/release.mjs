@@ -84,7 +84,7 @@ export function planPublish(view, expectedIntegrity) {
 }
 
 function viewVersion(name, version) {
-  const result = runNpm(['view', name + '@' + version, 'version', 'dist.integrity', 'dist.tarball', 'dist.attestations', '--json', '--registry', REGISTRY]);
+  const result = runNpm(['view', name + '@' + version, 'version', 'dist.integrity', 'dist.tarball', 'dist.attestations', '--json', '--prefer-online', '--registry', REGISTRY]);
   if (result.status === 0) {
     const parsed = JSON.parse(result.stdout);
     return { ok: true, data: Array.isArray(parsed) ? parsed[0] : parsed };
@@ -171,7 +171,15 @@ export async function verifyAndPack(outDir) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function publishVerified(tgzPath, { viewFn = viewVersion, npmFn = runNpm, sleepFn = sleep, log = console.log, logError = (text) => process.stderr.write(text) } = {}) {
+export async function publishVerified(tgzPath, {
+  viewFn = viewVersion,
+  npmFn = runNpm,
+  sleepFn = sleep,
+  maxAttempts = 36,
+  pollIntervalMs = 10000,
+  log = console.log,
+  logError = (text) => process.stderr.write(text),
+} = {}) {
   const absTgz = path.resolve(tgzPath);
   const metaPath = path.join(path.dirname(absTgz), 'release-artifact.json');
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
@@ -190,14 +198,15 @@ export async function publishVerified(tgzPath, { viewFn = viewVersion, npmFn = r
       if (retryPlan.action !== 'skip') throw new Error('npm publish failed (exit ' + result.status + '): ' + (afterError.error || 'version still absent on registry'));
       log('Publish command reported an error, but registry already holds identical integrity.');
     } else {
-      log((result.stdout || '').trim());
+      if (result.stderr) logError(result.stderr);
+      if (result.stdout) log(result.stdout.trim());
     }
   } else {
     log(before.reason);
   }
 
   let remote;
-  for (let attempt = 0; attempt < 10; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const view = viewFn(meta.name, meta.version);
     if (view.ok) {
       assert.equal(view.data.version, meta.version, 'Registry reported unexpected version');
@@ -205,7 +214,12 @@ export async function publishVerified(tgzPath, { viewFn = viewVersion, npmFn = r
       remote = view.data;
       break;
     }
-    await sleepFn(3000);
+    if (attempt + 1 < maxAttempts) {
+      if (attempt === 0 || (attempt + 1) % 6 === 0) {
+        log('Waiting for ' + meta.name + '@' + meta.version + ' to become visible on registry (attempt ' + (attempt + 1) + '/' + maxAttempts + ')...');
+      }
+      await sleepFn(pollIntervalMs);
+    }
   }
   if (!remote) throw new Error('Published version did not become visible on the registry');
   log('Registry verified ' + meta.name + '@' + meta.version + ' integrity ' + integrity);
