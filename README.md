@@ -11,7 +11,7 @@
 
 保留行的顺序、配置、禁用状态及隔离元数据均与上述 PTC 基线一致，包括 compaction 和 delegation 默认设置。基线工具执行入口为 `tool-registry-ptc`，并按基线保留 `tool-document` 文档/Office 工具。保留 `run_code` 编程式工具调用、文件操作、Shell、技能、子代理、待办和文件交付功能。基线中 `skill-filesystem` 配置了内置技能目录 `customSkillDirs`，`tool-subagent-control` 带 `interrupt: false`，`tool-fs` 不固定 `applyPatch: false`。workflow 行与 `tool-plugin-market` 保持基线停用，`tool-plugin-manager` 按基线的 `profileContext` 条件决定启停。
 
-另加三个仅作用于此预设的插件：宿主提问工具限制、首句系统提示词遮蔽，以及按需启用的首轮教学和程序纠偏。包无构建步骤或安装脚本。需要 DSH `>=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0` 和 Node `^24.22.3 || >=26.13.1`。`dsh-ops ^0.5.11` 是可选 peer dependency，不安装也能运行。
+另加三个仅作用于此预设的插件：宿主提问工具限制、首句系统提示词遮蔽，以及按需启用的首轮教学和程序纠偏。包无构建步骤或安装脚本。需要 DSH `>=0.4.0-rc1` 和 Node `^24.22.3 || >=26.13.1`。`dsh-ops ^0.5.11` 是可选 peer dependency，不安装也能运行。
 
 ## 安装和 OPS 接入
 
