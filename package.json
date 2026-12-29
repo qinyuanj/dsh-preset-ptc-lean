@@ -28,7 +28,7 @@
     "release:verify": "node scripts/release.mjs verify",
     "release:publish": "node scripts/release.mjs publish"
   },
-  "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0" },
+  "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": ">=0.4.0-rc1" },
   "keywords": ["deepseek-harness", "dsh", "dsh-bundle", "agent-preset", "ptc", "windows", "wsl", "linux"],
   "peerDependencies": { "dsh-ops": "^0.5.11" },
   "peerDependenciesMeta": { "dsh-ops": { "optional": true } },
