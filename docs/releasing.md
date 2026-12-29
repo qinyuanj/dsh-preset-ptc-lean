@@ -76,6 +76,8 @@ npm 保存时不校验配置，首次成功发布才会验证并绑定仓库的�
 
 1.3.0 将基线升级到 DSH 0.3 / OPS 0.5.11 的共同 PTC 片段，保留 `tool-registry-ptc`（替代 `tool-executor-ptc`）和 `tool-document`（Office 工具）等行，其中 `tool-subagent-control` 带 `interrupt: false`。`dsh-ops ^0.5.11` 声明为可选 peer dependency（`peerDependenciesMeta` 标记 `optional: true`），没有 `dsh-ops` 时按官方 PTC 底座运行，有 `dsh-ops` 且完成 `ptc-lean` 映射后按情况启用教学和纠偏。运行环境要求为 DSH `>=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0` 和 Node `^24.22.3 || >=26.13.1`。
 
+1.4.0 将运行环境要求改为 DSH `>=0.4.0-rc1`（不再接受旧范围），其余预设片段、三个作用域插件、可选 OPS 0.5.11 基线与行为不变。
+
 ## OPS 与凭据
 
 OPS 是可选增强：不安装 `dsh-ops` 时本包独立以精简后的官方 PTC 运行。安装 OPS 后如需让 OPS 工具接管该预设，须在 `dsh-ops` 行配置精确 `presets.ptc-lean` 映射（示例见 [README](../README.md)）。本包不自动改写 profile，不内联 OPS integration；未映射时教学和纠偏自动保持停用。教学文案及检测器固定在本包的 0.5.11 快照，不随 `dsh-ops` 更新自动迁移。
